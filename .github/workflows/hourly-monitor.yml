@@ -10,6 +10,7 @@ on:
         description: 'Target URL to monitor'
         required: false
         default: 'https://docfloyd.art'
+        type: string
 
 permissions:
   contents: write
@@ -45,7 +46,7 @@ jobs:
       - name: Run site and audio monitor
         id: run_monitor
         env:
-          TARGET_URL: ${{ inputs.url || 'https://docfloyd.art' }}
+          TARGET_URL: ${{ github.event.inputs.url || 'https://docfloyd.art' }}
         run: |
           set +e
           python monitor.py --url "$TARGET_URL" --output-dir . | tee monitor_summary.txt
