@@ -1,0 +1,95 @@
+name: Hourly Site & Audio Monitor
+
+on:
+  schedule:
+    # Runs at minute 0 of every hour (UTC), 24/7
+    - cron: '0 * * * *'
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Target URL to monitor'
+        required: false
+        default: 'https://docfloyd.art'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hourly-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    name: Monitor docfloyd.art
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Install Playwright Chromium
+        run: playwright install --with-deps chromium
+
+      - name: Run site and audio monitor
+        id: run_monitor
+        env:
+          TARGET_URL: ${{ inputs.url || 'https://docfloyd.art' }}
+        run: |
+          set +e
+          python monitor.py --url "$TARGET_URL" --output-dir . | tee monitor_summary.txt
+          MONITOR_EXIT=${PIPESTATUS[0]}
+          set -e
+          echo "exit_code=$MONITOR_EXIT" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "## Hourly Monitor Summary (\`$TARGET_URL\`)"
+            echo ""
+            echo '```text'
+            cat monitor_summary.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload screenshots and CSV logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: monitor-run-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            screenshots/*.png
+            site_check_log.csv
+            audio_check_log.csv
+            monitor_summary.txt
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Commit updated CSV logs
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site_check_log.csv audio_check_log.csv
+          if git diff --cached --quiet; then
+            echo "No CSV log changes to commit."
+          else
+            git commit -m "chore(monitor): hourly check log [skip ci]"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+
+      - name: Report monitor status
+        if: steps.run_monitor.outputs.exit_code != '0'
+        run: |
+          echo "::error::Monitor detected a failure (page error, broken internal link, or failed audio player/embed). See summary and uploaded artifacts."
+          exit 1
