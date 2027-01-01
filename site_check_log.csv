@@ -64,3 +64,4 @@ timestamp,url,check_type,status,load_time_ms,result,notes
 2026-12-31T11:47:18Z,https://docfloyd.art,page,200,989.08,PASS,Page loaded with HTTP 200
 2026-12-31T11:47:18Z,https://docfloyd.art/copy-of-events,internal_link,200,30.83,PASS,OK
 2026-12-31T19:16:51Z,https://docfloyd.art,page,403,751.98,FAIL,"Expected HTTP 200, received HTTP 403"
+2027-01-01T01:02:36Z,https://docfloyd.art,page,403,596.0,FAIL,"Expected HTTP 200, received HTTP 403"
